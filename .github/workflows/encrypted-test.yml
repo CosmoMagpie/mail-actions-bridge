@@ -1,0 +1,28 @@
+name: Encrypted synthetic draft test
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Synthetic encrypted draft issue number'
+        required: true
+        type: string
+permissions:
+  contents: read
+  issues: write
+jobs:
+  test:
+    if: github.event.sender.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install cryptographic dependency
+        run: python3 -m pip install -r requirements.txt
+      - name: Validate encrypted synthetic draft
+        env:
+          TASK_NUMBER: ${{ inputs.issue_number }}
+          GH_TOKEN: ${{ github.token }}
+          ENVELOPE_PRIVATE_KEY: ${{ secrets.BRIDGE_ENVELOPE_PRIVATE_KEY }}
+        run: python3 -m bridge.dry_job

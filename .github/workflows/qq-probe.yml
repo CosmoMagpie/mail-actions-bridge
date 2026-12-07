@@ -1,0 +1,19 @@
+name: QQ SMTP connectivity probe
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  probe:
+    if: github.event.sender.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Test QQ SMTP TLS without credentials
+        run: |
+          python3 - <<'PY'
+          import socket
+          import ssl
+          with socket.create_connection(('smtp.qq.com', 465), timeout=20) as conn:
+              with ssl.create_default_context().wrap_socket(conn, server_hostname='smtp.qq.com'):
+                  print('QQ SMTP TLS and certificate: OK; no login or email')
+          PY

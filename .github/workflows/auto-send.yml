@@ -1,0 +1,38 @@
+name: Chat-confirmed mail
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: write
+  issues: write
+jobs:
+  automatic:
+    if: >-
+      github.event.issue.title == '[encrypted-mail-draft]' &&
+      github.event.sender.id == github.event.repository.owner.id &&
+      startsWith(github.event.comment.body, 'MAIL_BRIDGE_APPROVE_V1:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install cryptographic dependency
+        run: python3 -m pip install -r requirements.txt
+      - name: Process connector approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAIL_USER: ${{ secrets.TSINGHUA_MAIL_USER }}
+          MAIL_PASSWORD: ${{ secrets.TSINGHUA_MAIL_PASSWORD }}
+          QQ_MAIL_USER: ${{ secrets.QQ_MAIL_USER }}
+          QQ_MAIL_PASSWORD: ${{ secrets.QQ_MAIL_PASSWORD }}
+          GMAIL_PRIMARY_USER: ${{ secrets.GMAIL_PRIMARY_USER }}
+          GMAIL_PRIMARY_PASSWORD: ${{ secrets.GMAIL_PRIMARY_PASSWORD }}
+          GMAIL_SECONDARY_USER: ${{ secrets.GMAIL_SECONDARY_USER }}
+          GMAIL_SECONDARY_PASSWORD: ${{ secrets.GMAIL_SECONDARY_PASSWORD }}
+          BRIDGE_CONTROL_ISSUE: ${{ vars.BRIDGE_CONTROL_ISSUE }}
+          ENVELOPE_PRIVATE_KEY: ${{ secrets.BRIDGE_ENVELOPE_PRIVATE_KEY }}
+          BRIDGE_AUTO_ENABLED: ${{ vars.BRIDGE_AUTO_ENABLED }}
+          BRIDGE_PER_MINUTE: ${{ vars.BRIDGE_PER_MINUTE }}
+          BRIDGE_PER_DAY: ${{ vars.BRIDGE_PER_DAY }}
+        run: python3 -m bridge.auto_job

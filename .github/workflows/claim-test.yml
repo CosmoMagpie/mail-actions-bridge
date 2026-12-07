@@ -1,0 +1,33 @@
+name: Atomic duplicate-prevention test
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    if: github.event.sender.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify atomic claim and remove test reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from bridge.claims import GitHubClaims
+          task = os.environ['GITHUB_RUN_ID']
+          claims = GitHubClaims(os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'], os.environ['GITHUB_SHA'])
+          if not claims.claim(task):
+              raise RuntimeError('Test claim already exists')
+          try:
+              if claims.claim(task):
+                  raise RuntimeError('Duplicate claim succeeded')
+              print('Atomic duplicate prevention: OK')
+          finally:
+              with claims._request('DELETE', '/git/refs/heads/bridge-claimed/issue-' + task):
+                  print('Test reference removed')
+          PY

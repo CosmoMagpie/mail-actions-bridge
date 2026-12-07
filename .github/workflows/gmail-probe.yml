@@ -1,0 +1,27 @@
+name: Gmail SMTP and IMAP connectivity probe
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  probe:
+    if: github.event.sender.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Test Gmail TLS without credentials
+        run: |
+          python3 - <<'PY'
+          import socket, ssl
+          failed = False
+          for host, port in [('smtp.gmail.com', 465), ('imap.gmail.com', 993)]:
+              try:
+                  with socket.create_connection((host, port), timeout=20) as conn:
+                      with ssl.create_default_context().wrap_socket(conn, server_hostname=host):
+                          print(host + ':' + str(port) + ' TLS and certificate: OK')
+              except Exception as exc:
+                  failed = True
+                  print(host + ':' + str(port) + ' FAILED: ' + type(exc).__name__)
+          print('No login or email')
+          if failed:
+              raise SystemExit(1)
+          PY

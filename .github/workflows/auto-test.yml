@@ -1,0 +1,44 @@
+name: Automatic mode safety tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    if: github.event.sender.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        run: python3 -m pip install -r requirements.txt
+      - name: Run simulated sender and security tests
+        env:
+          BRIDGE_CONTROL_ISSUE: '10'
+        run: python3 -m unittest discover -s tests
+      - name: Check atomic quota slots with no mail credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from bridge.claims import GitHubClaims
+          claims = GitHubClaims(os.environ['GITHUB_REPOSITORY'], os.environ['GH_TOKEN'], os.environ['GITHUB_SHA'])
+          period = 'day-20991231'
+          made = []
+          try:
+              for slot in (19, 20):
+                  if not claims.reserve_slot(period, slot):
+                      raise RuntimeError('Test slot already exists')
+                  made.append(slot)
+                  if claims.reserve_slot(period, slot):
+                      raise RuntimeError('Duplicate slot unexpectedly succeeded')
+              print('Atomic quota slots: OK')
+          finally:
+              for slot in made:
+                  with claims._request('DELETE', f'/git/refs/heads/bridge-quota/{period}/slot-{slot:02d}'):
+                      pass
+              print('Temporary test slots removed')
+          PY

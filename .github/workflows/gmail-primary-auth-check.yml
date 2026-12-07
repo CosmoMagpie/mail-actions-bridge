@@ -1,0 +1,29 @@
+name: Gmail primary SMTP authentication check
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  authenticate:
+    if: github.event.sender.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check primary Gmail SMTP login without sending
+        env:
+          MAIL_USER: ${{ secrets.GMAIL_PRIMARY_USER }}
+          MAIL_PASSWORD: ${{ secrets.GMAIL_PRIMARY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os, smtplib, ssl, sys
+          user, password = os.environ.get('MAIL_USER'), os.environ.get('MAIL_PASSWORD')
+          if not user or not password:
+              print('Primary Gmail configuration missing')
+              sys.exit(1)
+          try:
+              with smtplib.SMTP_SSL('smtp.gmail.com', 465, context=ssl.create_default_context(), timeout=20) as client:
+                  client.login(user, password)
+              print('Primary Gmail SMTP login: OK; no email sent')
+          except Exception as exc:
+              print('Primary Gmail SMTP login: FAILED (' + type(exc).__name__ + ')')
+              sys.exit(1)
+          PY

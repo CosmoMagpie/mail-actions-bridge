@@ -1,0 +1,43 @@
+name: Approve and send email
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Encrypted draft issue number'
+        type: string
+        required: true
+      approved_digest:
+        description: 'SHA-256 of the draft shown in chat'
+        type: string
+        required: true
+permissions:
+  contents: write
+  issues: write
+jobs:
+  send:
+    if: github.event.sender.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check out trusted default branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install cryptographic dependency
+        run: python3 -m pip install -r requirements.txt
+      - name: Process approved draft
+        env:
+          TASK_NUMBER: ${{ inputs.issue_number }}
+          APPROVED_DIGEST: ${{ inputs.approved_digest }}
+          GH_TOKEN: ${{ github.token }}
+          MAIL_USER: ${{ secrets.TSINGHUA_MAIL_USER }}
+          MAIL_PASSWORD: ${{ secrets.TSINGHUA_MAIL_PASSWORD }}
+          QQ_MAIL_USER: ${{ secrets.QQ_MAIL_USER }}
+          QQ_MAIL_PASSWORD: ${{ secrets.QQ_MAIL_PASSWORD }}
+          GMAIL_PRIMARY_USER: ${{ secrets.GMAIL_PRIMARY_USER }}
+          GMAIL_PRIMARY_PASSWORD: ${{ secrets.GMAIL_PRIMARY_PASSWORD }}
+          GMAIL_SECONDARY_USER: ${{ secrets.GMAIL_SECONDARY_USER }}
+          GMAIL_SECONDARY_PASSWORD: ${{ secrets.GMAIL_SECONDARY_PASSWORD }}
+          BRIDGE_CONTROL_ISSUE: ${{ vars.BRIDGE_CONTROL_ISSUE }}
+          ENVELOPE_PRIVATE_KEY: ${{ secrets.BRIDGE_ENVELOPE_PRIVATE_KEY }}
+        run: python3 -m bridge.send_job

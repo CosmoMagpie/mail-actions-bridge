@@ -1,0 +1,47 @@
+name: Mail authentication check
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  authenticate:
+    if: github.event.sender.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check IMAP and SMTP authentication without sending
+        env:
+          MAIL_USER: ${{ secrets.TSINGHUA_MAIL_USER }}
+          MAIL_PASSWORD: ${{ secrets.TSINGHUA_MAIL_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import imaplib
+          import os
+          import smtplib
+          import ssl
+          import sys
+
+          user, password = os.environ.get('MAIL_USER'), os.environ.get('MAIL_PASSWORD')
+          if not user or not password:
+              print('Missing credential configuration')
+              sys.exit(1)
+          host = 'mails.tsinghua.edu.cn'
+          context = ssl.create_default_context()
+          try:
+              client = imaplib.IMAP4_SSL(host, 993, ssl_context=context, timeout=20)
+              client.login(user, password)
+              status, _ = client.select('INBOX', readonly=True)
+              if status != 'OK':
+                  raise RuntimeError('INBOX unavailable')
+              client.logout()
+              print('IMAP login and readonly selection: OK')
+          except Exception as exc:
+              print('IMAP login: FAILED (' + type(exc).__name__ + ')')
+              sys.exit(1)
+          try:
+              with smtplib.SMTP_SSL(host, 465, context=context, timeout=20) as smtp:
+                  smtp.login(user, password)
+              print('SMTP login: OK; no email sent')
+          except Exception as exc:
+              print('SMTP login: FAILED (' + type(exc).__name__ + ')')
+              sys.exit(1)
+          PY

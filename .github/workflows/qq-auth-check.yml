@@ -1,0 +1,32 @@
+name: QQ SMTP authentication check
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  authenticate:
+    if: github.event.sender.id == github.event.repository.owner.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check QQ SMTP login without sending
+        env:
+          MAIL_USER: ${{ secrets.QQ_MAIL_USER }}
+          MAIL_PASSWORD: ${{ secrets.QQ_MAIL_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import smtplib
+          import ssl
+          import sys
+          user, password = os.environ.get('MAIL_USER'), os.environ.get('MAIL_PASSWORD')
+          if not user or not password:
+              print('QQ account configuration missing')
+              sys.exit(1)
+          try:
+              with smtplib.SMTP_SSL('smtp.qq.com', 465, context=ssl.create_default_context(), timeout=20) as client:
+                  client.login(user, password)
+              print('QQ SMTP login: OK; no email sent')
+          except Exception as exc:
+              print('QQ SMTP login: FAILED (' + type(exc).__name__ + ')')
+              sys.exit(1)
+          PY

@@ -1,0 +1,47 @@
+name: Connectivity probe
+on:
+  workflow_dispatch:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  probe:
+    if: >-
+      github.event.sender.id == github.event.repository.owner.id &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'issues' && github.event.issue.title == '[bridge-connectivity-test]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Probe TLS and optionally comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import socket
+          import ssl
+          import subprocess
+
+          host = 'mails.tsinghua.edu.cn'
+          results = []
+          for port in (993, 465):
+              try:
+                  with socket.create_connection((host, port), timeout=12) as conn:
+                      with ssl.create_default_context().wrap_socket(conn, server_hostname=host):
+                          status = 'TLS and certificate OK'
+              except Exception as exc:
+                  status = 'unavailable (' + type(exc).__name__ + ')'
+              results.append(f'{port}: {status}')
+          summary = 'Connectivity probe (no login and no mail sent):\n' + '\n'.join(results)
+          print(summary)
+          number = os.environ.get('ISSUE_NUMBER', '')
+          if number:
+              if not number.isascii() or not number.isdigit():
+                  raise ValueError('Invalid issue number')
+              subprocess.run(['gh', 'issue', 'comment', number, '--body', summary], check=True)
+          PY
